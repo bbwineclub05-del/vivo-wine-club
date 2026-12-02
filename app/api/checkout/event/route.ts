@@ -10,6 +10,7 @@ import { getClientIp, PRIVACY_POLICY_VERSION, TERMS_OF_SERVICE_VERSION } from '@
 import { NON_SOCIO, socioInRegola } from '@/lib/soci';
 import { contoPerEmail } from '@/lib/sconto-socio';
 import { euroInCentesimi } from '@/lib/prezzo-evento';
+import { mandaModello, MODELLI } from '@/lib/whatsapp';
 
 /** Resolve event by slug from Supabase */
 async function resolveEvent(slug: string): Promise<EventData | undefined> {
@@ -343,6 +344,21 @@ async function syncMacchiaContacts({
 // cannot prevent the caller from returning a success response — the ticket
 // record is already persisted at that point.
 
+/**
+ * Quando e dove, scritti per chi legge.
+ *
+ * Il modello WhatsApp non ha la data: ha una variabile di testo, e
+ * questa funzione decide cosa ci va dentro. Un evento di cui si
+ * conosce solo il mese non puo' dire un giorno che non c'e'.
+ */
+function quandoLeggibile(event: EventData, lingua: string): string {
+  if (event.dateMonthOnly) return `${event.month} ${event.year}`;
+  const giorno = new Date(`${event.date.slice(0, 10)}T12:00:00Z`).toLocaleDateString(lingua, {
+    weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC',
+  });
+  return event.time ? `${giorno}, ${event.time.slice(0, 5)}` : giorno;
+}
+
 export async function sendEventConfirmationEmails(params: {
   orderId:      string;
   event:        EventData;
@@ -468,6 +484,28 @@ export async function sendEventConfirmationEmails(params: {
     } else {
       console.log(`${tag} buyer email sent — id=${buyerResult.data?.id}`);
     }
+
+    /* 4b. E lo stesso su WhatsApp, a chi ha lasciato il numero.
+       Non sostituisce la mail: il biglietto in PDF resta li', e il
+       messaggio serve a dire che e' arrivato, con la data e il posto
+       sotto gli occhi la sera stessa.
+       `mandaModello` non lancia mai: se WhatsApp non e' configurato o
+       Meta risponde male, lo scrive nei log e basta. Un biglietto
+       pagato non si rompe per una notifica. */
+    const lingua = emailLocale(locale);
+    await mandaModello({
+      a: phone,
+      modello: MODELLI.bigliettoConfermato,
+      lingua,
+      variabili: [
+        { nome: 'nome', valore: firstName },
+        { nome: 'evento', valore: event.title },
+        { nome: 'quando', valore: quandoLeggibile(event, lingua) },
+        { nome: 'dove', valore: event.locationFull || event.location },
+      ],
+      bottoneUrl: event.slug,
+      tag: `${tag} whatsapp`,
+    });
 
     // 5. Admin notification (best-effort, no attachment)
     console.log(`${tag} sending admin notification…`);

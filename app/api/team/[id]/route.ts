@@ -24,8 +24,8 @@ export async function PATCH(
 
   const { id } = await params;
   const body = await request.json();
-  // body may contain: permissions (partial), role, active, name
-  const { permissions, role, active, name } = body;
+  // body may contain: permissions (partial), role, active, name, phone
+  const { permissions, role, active, name, phone } = body;
 
   const supabase = getSupabaseAdmin();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -45,6 +45,10 @@ export async function PATCH(
   const updates: Record<string, unknown> = {};
 
   if (name !== undefined)        updates.name   = name;
+  /* Il numero serve a mandare su WhatsApp la task appena assegnata.
+     Vuoto lo cancella: chi non lo vuole piu' lo svuota e torna a
+     ricevere solo la mail. */
+  if (phone !== undefined)       updates.phone  = String(phone ?? '').trim() || null;
   if (role !== undefined)        updates.role   = role;
   if (active !== undefined)      updates.active = active;
   if (permissions !== undefined) {

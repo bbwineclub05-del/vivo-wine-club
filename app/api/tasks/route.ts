@@ -2,23 +2,49 @@ import { NextResponse } from 'next/server';
 import { Resend } from 'resend';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { testata } from '@/lib/email-shell';
+import { mandaModello, MODELLI } from '@/lib/whatsapp';
 
 export const dynamic = 'force-dynamic';
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
 // ── Fetch team members from DB ────────────────────────────────────────────────
-async function getTeamMembers(): Promise<{ name: string; email: string }[]> {
+async function getTeamMembers(): Promise<{ name: string; email: string; phone: string | null }[]> {
   const db = getSupabaseAdmin() as any; // eslint-disable-line @typescript-eslint/no-explicit-any
-  const { data } = await db
+
+  /* Il numero e' un di piu', e un di piu' non puo' far cadere il
+     resto. Finche' la colonna `phone` non esiste, chiederla fa
+     rispondere 400 a tutta la query: l'elenco tornerebbe vuoto e ogni
+     assegnazione verrebbe rifiutata con "Assigner not in team".
+     Quindi si prova con il numero e, se la colonna non c'e', si
+     rilegge senza. WhatsApp resta spento, le task continuano. */
+  const conNumero = await db
+    .from('team_members')
+    .select('name, email, phone')
+    .order('name', { ascending: true });
+  if (!conNumero.error) return conNumero.data ?? [];
+
+  console.warn('[tasks] colonna phone assente: proseguo senza WhatsApp');
+  const senzaNumero = await db
     .from('team_members')
     .select('name, email')
     .order('name', { ascending: true });
-  return data ?? [];
+  return (senzaNumero.data ?? []).map((m: { name: string; email: string }) => ({
+    ...m,
+    phone: null,
+  }));
 }
 
 function memberName(email: string, members: { name: string; email: string }[]) {
   return members.find((m) => m.email === email)?.name ?? email.split('@')[0];
+}
+
+/** La scadenza come la direbbe una persona. Senza, "nessuna". */
+function scadenzaLeggibile(iso: string | null | undefined): string {
+  if (!iso) return 'nessuna';
+  return new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString('it-IT', {
+    weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC',
+  });
 }
 
 // ── Email template ────────────────────────────────────────────────────────────
@@ -159,6 +185,25 @@ export async function POST(request: Request) {
       } catch (emailErr) {
         console.error('[tasks] Resend exception for', email, emailErr);
       }
+
+      /* E su WhatsApp, a chi ha lasciato il numero.
+         Si aggiunge alla mail, non la sostituisce: la mail porta i
+         dettagli e resta cercabile, il messaggio arriva addosso. Chi
+         il numero non ce l'ha riceve quello che riceveva prima.
+         `mandaModello` non lancia mai: una task assegnata non deve
+         fallire perche' WhatsApp e' spento. */
+      await mandaModello({
+        a: members.find((m) => m.email === email)?.phone,
+        modello: MODELLI.taskAssegnata,
+        lingua: 'it',
+        variabili: [
+          { nome: 'nome', valore: memberName(email, members) },
+          { nome: 'assegnatore', valore: assignerName },
+          { nome: 'titolo', valore: title },
+          { nome: 'scadenza', valore: scadenzaLeggibile(due_date) },
+        ],
+        tag: `[tasks whatsapp ${email}]`,
+      });
     }
 
     return NextResponse.json({ task: data });
