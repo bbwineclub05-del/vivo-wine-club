@@ -1,7 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 
 import { ButtonLink } from '@/components/ui/Button';
-import { Chapter, Statement } from '@/components/ui/Chapter';
+import { Chapter } from '@/components/ui/Chapter';
 import { ClubCollage } from '@/components/ui/ClubCollage';
 import { ClubEvents } from '@/components/ui/ClubEvents';
 import { MembershipValue } from '@/components/ui/MembershipValue';
@@ -45,23 +45,34 @@ export default async function EventsPage() {
         </Section>
 
         <Section ground="ink" className="pt-0">
+          {/* Lo statement grande ("Il vino e' una scusa per vedersi")
+              stava qui sopra il paragrafo. Diceva in grande quello che
+              il paragrafo dice subito dopo, e costava una schermata
+              prima di arrivare alle date. */}
           <div className="mx-auto max-w-[62ch] text-center">
-            <Statement>{t('pageStatement')}</Statement>
-            <p className="mt-10 text-lead text-on-ink-muted">{t('body1')}</p>
+            <p className="text-lead text-on-ink-muted">{t('body1')}</p>
           </div>
         </Section>
 
         {/* ── Com'e' una serata, prima di leggere le date ── */}
-        <Section tight>
-          <ClubCollage reels={homeReels()} />
+        <Section tight className="pb-0">
+          <ClubCollage reels={homeReels()} parte={1} />
         </Section>
 
-        {/* ── The calendar ────────────────────────────────────── */}
+        {/* ── The calendar ──────────────────────────────────────
+            In mezzo al mucchio di clip, non sotto: chi arriva qui
+            viene per le date, e sotto tutto il collage erano due
+            schermate e mezza di scorrimento. Il secondo pezzo di
+            clip resta dopo, come coda. */}
         <Section id="calendar">
           <h2 className="ds-display text-title">{t('upcoming')}</h2>
           <div className="mt-10">
             <ClubEvents events={events} />
           </div>
+        </Section>
+
+        <Section tight className="pt-0">
+          <ClubCollage reels={homeReels()} parte={2} />
         </Section>
 
         {/* I tre formati stavano qui, sotto il calendario: Wine

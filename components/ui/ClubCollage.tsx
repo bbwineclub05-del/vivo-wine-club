@@ -35,13 +35,25 @@ const POSE = [
   { rot: 2.0,  dy: 8,  respiro: 7.2 },
 ];
 
-export function ClubCollage({ reels }: { reels: HomeReel[] }) {
+/**
+ * Il mucchio arriva in due pezzi, uno sopra e uno sotto il
+ * calendario: il calendario era la cosa che la gente viene a
+ * cercare e stava due schermate e mezza piu' in basso.
+ *
+ * Sopra vanno gli orizzontali, sotto i verticali. Non e' un
+ * capriccio: un orizzontale e' alto meno della meta' di un
+ * verticale, quindi la stessa quantita' di clip costa meta'
+ * scorrimento prima di arrivare alle date. I verticali, che sono
+ * quelli belli da guardare, restano come coda dopo il calendario.
+ */
+export function ClubCollage({ reels, parte }: { reels: HomeReel[]; parte?: 1 | 2 }) {
   const reduce = useReducedMotion();
 
-  /* Tre colonne, e in ognuna una scheda alta e una bassa: se si
-     prendessero le clip nell'ordine in cui arrivano, i verticali
-     sono molti di piu' e l'ultima colonna scenderebbe da sola
-     lasciando mezzo schermo vuoto accanto. */
+  /* Tre alti e tre bassi, alternati: e' l'ordine del mucchio
+     intero, quello che si vede quando non si chiede un pezzo solo.
+     Prendendo le clip nell'ordine in cui arrivano i verticali sono
+     molti di piu', e l'ultima colonna scenderebbe da sola lasciando
+     mezzo schermo vuoto accanto. */
   const alti  = reels.filter((r) => r.orientamento === 'verticale').slice(0, 3);
   const bassi = reels.filter((r) => r.orientamento === 'orizzontale').slice(0, 3);
   const schede: HomeReel[] = [];
@@ -51,9 +63,17 @@ export function ClubCollage({ reels }: { reels: HomeReel[] }) {
   }
   if (schede.length === 0) return null;
 
+  /* L'indice della posa riparte da dove si era fermato il pezzo
+     prima, cosi' le inclinazioni non si ripetono passando il
+     calendario. */
+  const inizio = parte === 2 ? bassi.length : 0;
+  const mostrate = parte === 1 ? bassi : parte === 2 ? alti : schede;
+  if (mostrate.length === 0) return null;
+
   return (
     <div className="columns-2 gap-3 sm:gap-4 md:columns-3">
-      {schede.map((r, i) => {
+      {mostrate.map((r, indice) => {
+        const i = inizio + indice;
         const pose = POSE[i % POSE.length];
         const fermo = { rotate: 0, y: 0, scale: 1 };
 
@@ -88,7 +108,7 @@ export function ClubCollage({ reels }: { reels: HomeReel[] }) {
             <VideoCard
               source={{ src: r.src, poster: r.poster, link: r.link }}
               aspect={r.orientamento === 'verticale' ? 'reel' : 'wide'}
-              priority={i < 2}
+              priority={parte !== 2 && i < 2}
               sizes="(max-width: 640px) 46vw, 31vw"
               className="shadow-[0_18px_40px_-28px_rgba(26,5,5,0.55)]"
             />
