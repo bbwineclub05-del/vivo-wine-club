@@ -19,9 +19,14 @@ import { CampoTelefono } from "@/components/ui/CampoTelefono";
 
 type Kind = "ambassador" | "company" | "creator" | "staff";
 
-/* Il team per primo: e' quello che cerchiamo, e in fondo a
-   quattro caselle non lo leggeva nessuno. */
-const KINDS: Kind[] = ["staff", "ambassador", "company", "creator"];
+/* Per ora si entra in due modi: nel team o come azienda.
+   Ambassador e Creator restano nel tipo e nel database — le
+   candidature gia' arrivate si continuano a leggere nell'area
+   riservata — ma non si propongono piu': i creator non si
+   candidavano, e gli ambassador non sono ancora organizzati per
+   accogliere chi si propone. Riaccenderli e' rimettere la voce in
+   questo elenco. */
+const KINDS: Kind[] = ["staff", "company"];
 
 /** Quali campi mostrare, per ciascuna risposta. */
 const FIELDS: Record<Kind, string[]> = {

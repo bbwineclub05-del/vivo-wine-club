@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Minus,
   Pencil,
+  ChevronDown,
   Plus,
   Trash2,
   Wallet,
@@ -28,6 +29,7 @@ import {
   ENTRY_LABEL,
   checkBooks,
   formatEur,
+  memberDelta,
   toCents,
   toEntry,
   type Entry,
@@ -686,6 +688,70 @@ export default function FinanceManager({ isAdmin = false }: { isAdmin?: boolean 
     [balances],
   );
 
+  /* Che cosa resta da rimborsare a una persona.
+     "Il club deve 83 euro a Giacomo" non dice a chi paga che cosa sta
+     pagando. Qui ci sono le voci che compongono quegli 83 euro, e
+     solo quelle: non lo storico di tutto cio' che ha anticipato negli
+     ultimi mesi, che per qualcuno sono settanta righe e non aiuta a
+     firmare un bonifico.
+
+     Quali siano si decide nell'unico modo possibile: i rimborsi gia'
+     fatti pagano le spese piu' vecchie, in ordine. Quello che avanza
+     e' quello che resta aperto. L'ultima voce puo' risultare pagata a
+     meta', e allora compare per la parte che manca: e' aritmetica,
+     non un arrotondamento.
+
+     La somma di quello che si vede e' il saldo scritto sopra, sempre:
+     e' lo stesso conto guardato da vicino. */
+  const vociAperte = useCallback(
+    (email: string) => {
+      const suoi = entries
+        .filter((e) => e.member_email === email && memberDelta(e) !== 0)
+        .sort((a, b) => a.date.localeCompare(b.date));
+
+      const aperte: { id: string; date: string; description: string; residuo: number }[] = [];
+      /* Capita che un rimborso sia datato prima della spesa che copre:
+         un acconto, o una data messa a mano di traverso. Quella parte
+         non si butta via, resta qui e spegne le spese che arrivano
+         dopo. Senza, il conto non chiudeva: per Cristiano la tendina
+         diceva 212,76 dove il saldo era 8,50. */
+      let giaPagato = 0;
+      for (const e of suoi) {
+        let d = memberDelta(e);
+        if (d > 0) {
+          if (giaPagato > 0) {
+            const usato = Math.min(giaPagato, d);
+            giaPagato -= usato;
+            d -= usato;
+          }
+          if (d > 0) {
+            aperte.push({ id: e.id, date: e.date, description: e.description, residuo: d });
+          }
+          continue;
+        }
+        // Un rimborso spegne le voci piu' vecchie, finche' basta.
+        let daCoprire = -d;
+        while (daCoprire > 0 && aperte.length > 0) {
+          const piuVecchia = aperte[0];
+          if (piuVecchia.residuo > daCoprire) {
+            piuVecchia.residuo -= daCoprire;
+            daCoprire = 0;
+          } else {
+            daCoprire -= piuVecchia.residuo;
+            aperte.shift();
+          }
+        }
+        giaPagato += daCoprire;
+      }
+      return aperte.reverse(); // la piu' recente in cima
+    },
+    [entries],
+  );
+
+  /* Una sola tendina aperta per volta: due elenchi aperti insieme su
+     un telefono coprono tutto il resto. */
+  const [saldoAperto, setSaldoAperto] = useState<string | null>(null);
+
   const debtors = useMemo(
     () =>
       Object.entries(balances.members)
@@ -797,13 +863,29 @@ export default function FinanceManager({ isAdmin = false }: { isAdmin?: boolean 
                     {creditors.map(([email, cents]) => (
                       <div
                         key={email}
-                        className="flex flex-wrap items-center gap-3 rounded-2xl border border-rule-paper p-3.5"
+                        className="rounded-2xl border border-rule-paper p-3.5"
                       >
+                        <div className="flex flex-wrap items-center gap-3">
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-body">{nameOf(email)}</p>
-                          <p className="ds-display mt-0.5 text-[22px] leading-none tracking-[-0.02em] text-accent">
-                            {formatEur(cents)}
-                          </p>
+                          {/* La cifra apre il dettaglio: e' la cosa che
+                              si guarda prima di pagare, quindi e' lei
+                              il comando, non un'icona accanto. */}
+                          <button
+                            type="button"
+                            onClick={() => setSaldoAperto((v) => (v === email ? null : email))}
+                            aria-expanded={saldoAperto === email}
+                            className="ds-press mt-0.5 -ml-1 inline-flex items-center gap-1.5 rounded-xl px-1 text-accent"
+                          >
+                            <span className="ds-display text-[22px] leading-none tracking-[-0.02em]">
+                              {formatEur(cents)}
+                            </span>
+                            <ChevronDown
+                              size={15}
+                              strokeWidth={2.2}
+                              className={`transition-transform duration-150 ${saldoAperto === email ? 'rotate-180' : ''}`}
+                            />
+                          </button>
                         </div>
                         <div className="flex flex-wrap gap-2">
                           <ActionButton
@@ -840,6 +922,43 @@ export default function FinanceManager({ isAdmin = false }: { isAdmin?: boolean 
                             Ha versato
                           </ActionButton>
                         </div>
+                        </div>
+
+                        {/* Da dove arrivano quei soldi.
+                            Righe piccole: si leggono quando servono,
+                            e non rubano peso alla cifra sopra. */}
+                        {saldoAperto === email && (
+                          <div className="mt-3 border-t border-rule-paper pt-3">
+                          {/* Scorrevole, e il totale resta fermo sotto:
+                              di solito sono due o tre voci, ma se un
+                              giorno fossero venti non devono spingere
+                              fuori schermo le persone sotto. */}
+                          <ul className="max-h-[240px] overflow-y-auto overscroll-contain">
+                            {vociAperte(email).map((m) => (
+                              <li
+                                key={m.id}
+                                className="flex items-baseline gap-3 py-1.5 text-fine"
+                              >
+                                <span className="ds-numeric w-[68px] shrink-0 text-on-paper-muted">
+                                  {m.date.slice(8, 10)}/{m.date.slice(5, 7)}/{m.date.slice(2, 4)}
+                                </span>
+                                <span className="min-w-0 flex-1 truncate text-on-paper">
+                                  {m.description}
+                                </span>
+                                <span className="ds-numeric shrink-0 text-on-paper">
+                                  {formatEur(m.residuo)}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                          <p className="mt-1.5 flex items-baseline gap-3 border-t border-rule-paper pt-2 text-fine font-medium">
+                            <span className="min-w-0 flex-1">
+                              Totale da rimborsare · {vociAperte(email).length} voci
+                            </span>
+                            <span className="ds-numeric shrink-0 text-accent">{formatEur(cents)}</span>
+                          </p>
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>
