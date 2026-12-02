@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { CampoTelefono } from "@/components/ui/CampoTelefono";
 
 /**
  * Candidarsi per lavorare con il club.
@@ -282,11 +283,9 @@ export function ApplyForm({ initialKind }: { initialKind?: Kind }) {
               <span className="mb-2 block text-fine font-medium">
                 {t("phone")}
               </span>
-              <input
-                type="tel"
+              <CampoTelefono
                 value={form.phone ?? ""}
-                onChange={(e) => set("phone", e.target.value)}
-                placeholder="+39 000 000 0000"
+                onChange={(v) => set("phone", v)}
                 className={INPUT}
               />
             </label>

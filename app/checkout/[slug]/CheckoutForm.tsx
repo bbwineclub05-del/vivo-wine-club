@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { Check, Minus, Plus } from 'lucide-react';
 import { pixel } from '@/lib/pixel';
 import type { EventData } from '@/lib/events';
+import { CampoTelefono } from '@/components/ui/CampoTelefono';
 
 /**
  * Comprare un biglietto.
@@ -277,7 +278,7 @@ export default function CheckoutForm({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <Campo label={t('coPhone')}>
-              <input required type="tel" value={telefono} onChange={(e) => setTelefono(e.target.value)} className={campo} autoComplete="tel" placeholder="+39 000 000 0000" />
+              <CampoTelefono required value={telefono} onChange={setTelefono} className={campo} />
             </Campo>
           </div>
         </div>

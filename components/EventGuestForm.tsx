@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Check, Loader2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import ConsentCheckbox from '@/components/ConsentCheckbox';
+import { CampoTelefono } from '@/components/ui/CampoTelefono';
 
 interface Props {
   eventSlug:       string;
@@ -216,12 +217,9 @@ export default function EventGuestForm({ eventSlug, eventTitle, eventDate, event
               </Campo>
 
               <Campo label={t('fieldPhone')}>
-                <input
-                  type="tel"
-                  autoComplete="tel"
+                <CampoTelefono
                   value={form.phone}
-                  onChange={set('phone')}
-                  placeholder="+39 333 000 0000"
+                  onChange={(v) => setForm((p) => ({ ...p, phone: v }))}
                   className={CAMPO}
                 />
               </Campo>

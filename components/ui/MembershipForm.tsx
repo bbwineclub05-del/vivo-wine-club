@@ -6,6 +6,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import Link from 'next/link';
 
 import { ETA_MASSIMA, etaAmmessa, maxDob, minDob } from '@/lib/membership';
+import { CampoTelefono } from '@/components/ui/CampoTelefono';
 
 /**
  * Iscriversi al club.
@@ -245,16 +246,13 @@ export function MembershipForm() {
       <div className="grid gap-5 sm:grid-cols-2">
         <div>
           <Label htmlFor="m-phone">{t('labelPhone')}</Label>
-          <input
+          <CampoTelefono
             id="m-phone"
-            type="tel"
             required
-            placeholder="+39 000 000 0000"
             value={form.phone}
-            onChange={set('phone')}
-            aria-invalid={telefonoStorto || undefined}
+            onChange={(v) => setForm((p) => ({ ...p, phone: v }))}
+            ariaInvalid={telefonoStorto}
             className={FIELD}
-            autoComplete="tel"
           />
           {telefonoStorto && <p className="mt-2 text-fine text-accent">{t('phoneInvalid')}</p>}
         </div>
