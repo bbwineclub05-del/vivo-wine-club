@@ -15,7 +15,7 @@ export interface Benefit {
   body: string;
   icon:
     | 'grapes' | 'ticket' | 'lock' | 'map' | 'shirt' | 'percent' | 'star'
-    | 'home' | 'plane' | 'gift' | 'mic' | 'briefcase';
+    | 'home' | 'plane' | 'gift' | 'mic' | 'briefcase' | 'users';
 }
 
 const ICONE: Record<string, Benefit['icon']> = {
@@ -23,7 +23,8 @@ const ICONE: Record<string, Benefit['icon']> = {
   cantine: 'grapes',
   viaggi: 'plane',
   talk: 'mic',
-  persone: 'briefcase',
+  persone: 'users',
+  carriera: 'briefcase',
   sconti: 'percent',
   selection: 'star',
 };
@@ -56,11 +57,15 @@ const TESTI: Record<BenefitLocale, Record<string, { title: string; body: string 
     },
     talk:      {
       title: 'I wine talk',
-      body: 'Incontri con chi nel vino decide: produttori, distributori, importatori, enologi, buyer. Si ascolta, e c’è spazio per fare domande.',
+      body: 'Incontri con chi il vino lo fa e lo vende: produttori, distributori, importatori, direttori commerciali, buyer, wine tech, fino a chi disegna i bicchieri. Si ascolta, e c’è spazio per fare domande.',
     },
     persone:   {
-      title: 'Chi conosci',
-      body: 'Nel vino si entra conoscendo qualcuno. Qui conosci aziende e persone che nel settore contano, e quando si apre una posizione la vedi prima.',
+      title: 'Le persone che incontri',
+      body: 'Un giro giovane, dentro e fuori dal settore: chi nel vino ci lavora già e chi ci viene solo per bere bene. Si entra da soci e si esce con dei numeri in rubrica e qualche amico.',
+    },
+    carriera:  {
+      title: 'Una scorciatoia nel vino',
+      body: 'Nel vino si entra conoscendo qualcuno. Il club ti mette nella stanza giusta, con le aziende e le esperienze che pesano su un curriculum, e le posizioni aperte le senti prima che vengano pubblicate.',
     },
     sconti:    {
       title: 'Gli sconti',
@@ -86,11 +91,15 @@ const TESTI: Record<BenefitLocale, Record<string, { title: string; body: string 
     },
     talk:      {
       title: 'The wine talks',
-      body: 'Conversations with the people who decide in wine: producers, distributors, importers, winemakers, buyers. You listen, and there is room to ask.',
+      body: 'Meet the people who make wine and sell it: producers, distributors, importers, sales directors, buyers, wine tech, down to the people who design the glasses. You listen, and there is room to ask.',
     },
     persone:   {
-      title: 'Who you know',
-      body: 'Wine is a business you get into by knowing someone. Here you meet the companies and the people who count, and you hear about a job before it is posted.',
+      title: 'The people you meet',
+      body: 'A young crowd, inside the trade and outside it: people who already work in wine and people who just come to drink well. You join as a member and leave with numbers in your phone and a few friends.',
+    },
+    carriera:  {
+      title: 'A shortcut into wine',
+      body: 'Wine is a business you get into by knowing someone. The club puts you in the right room, with the companies and the experiences that count on a CV, and you hear about an opening before it is posted.',
     },
     sconti:    {
       title: 'The discounts',
@@ -116,11 +125,15 @@ const TESTI: Record<BenefitLocale, Record<string, { title: string; body: string 
     },
     talk:      {
       title: 'Les wine talks',
-      body: 'Des rencontres avec celles et ceux qui décident dans le vin : producteurs, distributeurs, importateurs, œnologues, acheteurs. On écoute, et il y a de la place pour poser des questions.',
+      body: 'Des rencontres avec celles et ceux qui font le vin et le vendent : producteurs, distributeurs, importateurs, directeurs commerciaux, acheteurs, wine tech, jusqu’aux fabricants de verres. On écoute, et il y a de la place pour poser des questions.',
     },
     persone:   {
-      title: 'Les bonnes personnes',
-      body: 'Dans le vin, on entre en connaissant quelqu’un. Ici tu rencontres les maisons et les gens qui comptent, et tu vois les postes avant qu’ils ne soient publiés.',
+      title: 'Les gens que tu rencontres',
+      body: 'Une bande jeune, dans le métier et en dehors : celles et ceux qui travaillent déjà dans le vin et celles et ceux qui viennent simplement bien boire. On arrive membre, on repart avec des numéros dans le téléphone et quelques amis.',
+    },
+    carriera:  {
+      title: 'Un raccourci dans le vin',
+      body: 'Dans le vin, on entre en connaissant quelqu’un. Le club te met dans la bonne salle, avec les maisons et les expériences qui comptent sur un CV, et tu entends parler d’un poste avant qu’il ne soit publié.',
     },
     sconti:    {
       title: 'Les remises',
@@ -140,15 +153,18 @@ const TESTI: Record<BenefitLocale, Record<string, { title: string; body: string 
  * sguardo ma sono quello che resta dopo un anno di tessera. In fondo
  * le cose che contano e non fanno alzare nessuno dal divano.
  *
- * Due voci in piu', da cinque a sette, e non e' un ritorno alle nove
- * di prima: quelle erano la stessa promessa detta tre volte, queste
- * due sono due promesse che prima non facevamo.
+ * Da cinque a otto, e non e' un ritorno alle nove di prima: quelle
+ * erano la stessa promessa detta tre volte. Qui invece "chi
+ * conosci" ne diceva due in una riga sola, le persone che incontri
+ * e quello che quelle persone diventano per il tuo lavoro, e chi
+ * leggeva ne sentiva una. Sono due cose diverse: la prima la trovi
+ * la sera stessa, la seconda dopo un anno.
  *
  * Quello che arriva a casa quando ci si iscrive non e' scritto da
  * nessuna parte, ed e' voluto: una sorpresa annunciata non e' piu'
  * una sorpresa.
  */
-const ORDINE = ['serate', 'cantine', 'viaggi', 'talk', 'persone', 'sconti', 'selection'] as const;
+const ORDINE = ['serate', 'cantine', 'viaggi', 'talk', 'persone', 'carriera', 'sconti', 'selection'] as const;
 
 export function benefitsFor(locale: string | null | undefined): Benefit[] {
   const l: BenefitLocale = locale === 'en' || locale === 'fr' ? locale : 'it';
@@ -157,6 +173,142 @@ export function benefitsFor(locale: string | null | undefined): Benefit[] {
 
 /** Le voci in italiano: l'area riservata e quella del socio parlano italiano. */
 export const BENEFITS = benefitsFor('it');
+
+/* ── I quattro motivi, per chi non e' ancora socio ────────────────── */
+
+/**
+ * Le sette voci qui sopra sono l'inventario della tessera: le legge
+ * chi ce l'ha gia', nell'area del socio e nelle mail. Chi invece sta
+ * decidendo se prenderla non vuole un inventario, vuole sapere
+ * perche'. Sette righe lette da fuori sembrano un elenco di
+ * servizi; quattro dicono una cosa sola ciascuna e si ricordano.
+ *
+ * Non sono sette promesse tagliate a quattro: le visite in cantina
+ * stanno dentro agli eventi perche' sono una serata anche quelle, e
+ * sconti e Selection non fanno iscrivere nessuno, li si scopre dopo.
+ * Quello che si guadagna sono le due cose che la tessera fa davvero
+ * e che l'elenco di prima non diceva: le persone che incontri e
+ * quello che diventano per il tuo lavoro.
+ *
+ * Le foto non sono decorazione: una serata si capisce guardandola,
+ * e una pagina di soli titoli su sfondo chiaro si legge come un
+ * listino. Sono gia' ritagliate 4:3 e convertite, cosi' il browser
+ * non ridimensiona mezzo megabyte per scheda.
+ */
+export interface Motivo {
+  id: string;
+  title: string;
+  body: string;
+  /** La foto, gia' tagliata in 4:3 dentro `public/vantaggi`. */
+  foto: string;
+  /** Cosa si vede, per chi la pagina se la fa leggere. */
+  alt: string;
+}
+
+const FOTO: Record<string, { foto: string; alt: Record<BenefitLocale, string> }> = {
+  eventi: {
+    foto: '/vantaggi/eventi.webp',
+    alt: {
+      it: 'Gente davanti al locale durante una serata del club',
+      en: 'People outside the venue during a club night',
+      fr: 'Des gens devant le lieu pendant une soirée du club',
+    },
+  },
+  talk: {
+    foto: '/vantaggi/talk.webp',
+    alt: {
+      it: 'Tre persone che parlano nel cortile di una cantina',
+      en: 'Three people talking in the courtyard of an estate',
+      fr: 'Trois personnes qui discutent dans la cour d’un domaine',
+    },
+  },
+  persone: {
+    foto: '/vantaggi/persone.webp',
+    alt: {
+      it: 'Quattro soci con due bottiglie in mano in enoteca',
+      en: 'Four members holding two bottles in a wine shop',
+      fr: 'Quatre membres avec deux bouteilles dans une cave',
+    },
+  },
+  carriera: {
+    foto: '/vantaggi/carriera.webp',
+    alt: {
+      it: 'Una sala piena di ragazzi a una serata del club',
+      en: 'A room full of young people at a club night',
+      fr: 'Une salle pleine de jeunes lors d’une soirée du club',
+    },
+  },
+};
+
+const MOTIVI: Record<BenefitLocale, Record<string, { title: string; body: string }>> = {
+  it: {
+    eventi: {
+      title: 'Eventi esclusivi',
+      body: 'Wine party, lounge con i produttori e visite in cantine che al pubblico non aprono. Quasi tutto è riservato ai soci: entri gratis o a prezzo riservato.',
+    },
+    talk: {
+      title: 'Wine talk',
+      body: 'Incontri con chi il vino lo fa e lo vende: produttori, distributori, importatori, direttori commerciali, buyer, wine tech, fino a chi disegna i bicchieri. Si ascolta e si fanno domande.',
+    },
+    persone: {
+      title: 'Le persone che incontri',
+      body: 'Un giro giovane, dentro e fuori dal settore: chi nel vino ci lavora già e chi ci viene solo per bere bene. Si entra da soci e si esce con dei numeri in rubrica e qualche amico.',
+    },
+    carriera: {
+      title: 'Una scorciatoia nel vino',
+      body: 'Nel vino si entra conoscendo qualcuno. Il club ti mette nella stanza giusta, con le aziende e le esperienze che pesano su un curriculum, e le posizioni aperte le senti prima che vengano pubblicate.',
+    },
+  },
+  en: {
+    eventi: {
+      title: 'Members-only events',
+      body: 'Wine parties, lounges with the producers, visits to estates that never open to the public. Nearly all of it is for members: you get in free or at a members’ price.',
+    },
+    talk: {
+      title: 'Wine talks',
+      body: 'Meet the people who make wine and sell it: producers, distributors, importers, sales directors, buyers, wine tech, down to the people who design the glasses. You listen, and you ask.',
+    },
+    persone: {
+      title: 'The people you meet',
+      body: 'A young crowd, inside the trade and outside it: people who already work in wine and people who just come to drink well. You join as a member and leave with numbers in your phone and a few friends.',
+    },
+    carriera: {
+      title: 'A shortcut into wine',
+      body: 'Wine is a business you get into by knowing someone. The club puts you in the right room, with the companies and the experiences that count on a CV, and you hear about an opening before it is posted.',
+    },
+  },
+  fr: {
+    eventi: {
+      title: 'Événements exclusifs',
+      body: 'Wine parties, lounges avec les producteurs, visites de domaines fermés au public. Presque tout est réservé aux membres : tu entres gratuitement ou au tarif membre.',
+    },
+    talk: {
+      title: 'Wine talks',
+      body: 'Des rencontres avec celles et ceux qui font le vin et le vendent : producteurs, distributeurs, importateurs, directeurs commerciaux, acheteurs, wine tech, jusqu’aux fabricants de verres. On écoute, et on pose des questions.',
+    },
+    persone: {
+      title: 'Les gens que tu rencontres',
+      body: 'Une bande jeune, dans le métier et en dehors : celles et ceux qui travaillent déjà dans le vin et celles et ceux qui viennent simplement bien boire. On arrive membre, on repart avec des numéros dans le téléphone et quelques amis.',
+    },
+    carriera: {
+      title: 'Un raccourci dans le vin',
+      body: 'Dans le vin, on entre en connaissant quelqu’un. Le club te met dans la bonne salle, avec les maisons et les expériences qui comptent sur un CV, et tu entends parler d’un poste avant qu’il ne soit publié.',
+    },
+  },
+};
+
+/** L'ordine: prima quello che si vede, poi quello che resta. */
+const ORDINE_MOTIVI = ['eventi', 'talk', 'persone', 'carriera'] as const;
+
+export function motiviFor(locale: string | null | undefined): Motivo[] {
+  const l: BenefitLocale = locale === 'en' || locale === 'fr' ? locale : 'it';
+  return ORDINE_MOTIVI.map((id) => ({
+    id,
+    foto: FOTO[id].foto,
+    alt: FOTO[id].alt[l],
+    ...MOTIVI[l][id],
+  }));
+}
 
 /* ── I tre punti della home ───────────────────────────────────────── */
 

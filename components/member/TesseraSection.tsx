@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import {
-  Briefcase, Gift, Grape, Home, Lock, MapPin, Mic, Percent, Plane, Shirt, Star, Ticket,
+  Briefcase, Gift, Grape, Home, Lock, MapPin, Mic, Percent, Plane, Shirt, Star, Ticket, Users,
 } from 'lucide-react';
 import MembershipCard from '@/components/MembershipCard';
 import { benefitsFor } from '@/lib/member-benefits';
@@ -24,7 +24,7 @@ const ICONE = {
   grapes: Grape, ticket: Ticket, lock: Lock, map: MapPin,
   shirt: Shirt, percent: Percent, star: Star,
   home: Home, plane: Plane, gift: Gift,
-  mic: Mic, briefcase: Briefcase,
+  mic: Mic, briefcase: Briefcase, users: Users,
 };
 
 interface Tessera {
