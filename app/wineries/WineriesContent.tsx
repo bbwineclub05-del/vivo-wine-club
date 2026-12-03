@@ -23,7 +23,9 @@ function Contenuto() {
   return (
     <>
       <Section bleed width="full" tight className="pt-band">
-        <Chapter as="h1" lines={['Cantine']} accent={[0, 0]} />
+        {/* Il titolo era scritto qui dentro, in italiano: un francese
+            apriva la pagina dal menu in francese e trovava CANTINE. */}
+        <Chapter as="h1" lines={[t('estatesWord')]} accent={[0, 0]} />
       </Section>
 
       <Section className="pt-0">

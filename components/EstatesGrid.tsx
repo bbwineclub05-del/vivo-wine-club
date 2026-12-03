@@ -28,10 +28,19 @@ interface Winery {
   visit_date: string | null;
 }
 
-/** Barolo e Barbaresco vivono nelle Langhe: nel filtro stanno insieme. */
+/**
+ * Barolo e Barbaresco vivono nelle Langhe: nel filtro stanno insieme.
+ *
+ * `ALTRE` non e' una regione, e' il mucchio di chi non ne ha una
+ * scritta. Resta questa parola anche in inglese e in francese perche'
+ * e' il valore con cui si filtra e che finisce nell'indirizzo:
+ * tradurre il valore vorrebbe dire tre indirizzi diversi per lo
+ * stesso elenco. A schermo si legge tradotto, vedi `etichetta`. */
+const SENZA_REGIONE = 'Altre';
+
 function regionGroup(region: string | null): string {
   const r = (region ?? '').trim();
-  if (!r) return 'Altre';
+  if (!r) return SENZA_REGIONE;
   if (/barolo|barbaresco|langhe/i.test(r)) return 'Langhe';
   return r;
 }
@@ -79,7 +88,12 @@ export default function EstatesGrid({ limit, initialRegion }: { limit?: number; 
                 : 'border-rule-paper text-on-paper-muted hover:border-accent/50 hover:text-accent'
             }`}
           >
-            {(r === 'all' ? t('filterAll') : r).toUpperCase()}
+            {(r === 'all'
+              ? t('filterAll')
+              : r === SENZA_REGIONE
+                ? t('filterOther')
+                : r
+            ).toUpperCase()}
           </button>
         ))}
       </div>
@@ -119,21 +133,18 @@ export default function EstatesGrid({ limit, initialRegion }: { limit?: number; 
                 )}
               </div>
 
-              <div className="flex flex-1 flex-col gap-1 px-4 py-4">
+              {/* Solo il nome.
+                  Sotto ci stavano regione, classificazione e
+                  "Visitata dal club": tre righe che facevano
+                  scendere di altezza diversa ogni scheda, e l'ultima
+                  per giunta era scritta in italiano a prescindere
+                  dalla lingua della pagina. Sono tutte cose che
+                  stanno nella scheda della cantina, che e' dove si
+                  va cliccando. */}
+              <div className="px-4 py-4">
                 <p className="text-body font-medium leading-tight transition-colors group-hover:text-accent">
                   {w.name}
                 </p>
-                {(w.region || w.country) && (
-                  <p className="text-fine text-on-paper-muted">
-                    {[w.region, w.country].filter(Boolean).join(' · ')}
-                  </p>
-                )}
-                {w.classification && (
-                  <p className="line-clamp-1 text-[11px] leading-tight text-accent/60">{w.classification}</p>
-                )}
-                {w.visit_date && (
-                  <p className="mt-auto pt-2 text-[11px] text-accent">Visitata dal club</p>
-                )}
               </div>
             </Link>
           </motion.div>
