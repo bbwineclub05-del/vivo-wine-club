@@ -1,5 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 
+import { FREE_UNTIL, daysBetween, today } from '@/lib/membership';
+
 import { Chapter, Statement } from '@/components/ui/Chapter';
 import { MembershipForm } from '@/components/ui/MembershipForm';
 import { MembershipValue } from '@/components/ui/MembershipValue';
@@ -14,6 +16,12 @@ export async function generateMetadata() {
 
 export default async function MembershipPage() {
   const t = await getTranslations('membership');
+
+  /* Il terzo passaggio parla di soldi, e oggi di soldi non se ne
+     parla: fino al 31 dicembre la tessera non si paga. La frase la
+     sceglie il calendario, cosi' il primo gennaio cambia da sola
+     invece di restare li' a promettere una cosa che non e' piu' vera. */
+  const gratis = daysBetween(today(), FREE_UNTIL) >= 0;
 
   return (
     <>
@@ -36,6 +44,29 @@ export default async function MembershipPage() {
 
         <Section tight ground="paper-soft">
           <MembershipValue />
+        </Section>
+
+        {/* Come si entra.
+            Da quando in mezzo c'e' una candidatura, la pagina deve
+            dirlo prima del modulo: chi arriva qui si aspetta di
+            pagare e uscire socio, e scoprire a meta' del modulo che
+            c'e' una lettura in mezzo sembrerebbe un intoppo invece di
+            una scelta. Tre passaggi, uno solo dei quali suo. */}
+        <Section tight>
+          <p className="text-fine uppercase tracking-[0.22em] text-accent">{t('howEyebrow')}</p>
+          <ol className="mt-10 grid grid-cols-1 gap-x-8 gap-y-10 sm:grid-cols-3">
+            {[1, 2, 3].map((n) => (
+              <li key={n} className="border-t border-rule-paper pt-5">
+                <span className="ds-display block text-[34px] leading-none tracking-[-0.02em] text-accent">
+                  {`0${n}`}
+                </span>
+                <h3 className="mt-4 text-subtitle font-medium">{t(`howStep${n}Title`)}</h3>
+                <p className="mt-2 max-w-[34ch] text-body text-on-paper-muted">
+                  {n === 3 ? t(gratis ? 'howStep3BodyFree' : 'howStep3BodyPaid') : t(`howStep${n}Body`)}
+                </p>
+              </li>
+            ))}
+          </ol>
         </Section>
 
         {/* Il prezzo e' gia' scritto qui sopra: qui basta il titolo,

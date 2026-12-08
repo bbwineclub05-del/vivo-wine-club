@@ -112,6 +112,28 @@ function isoDate(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+/* ── Le domande della candidatura ─────────────────────────────────── */
+
+/**
+ * Quanto deve essere lunga una risposta.
+ *
+ * Non e' un capriccio: la candidatura serve a leggere chi vuole
+ * entrare, e "mi piace il vino" non si legge. Il minimo e' quello che
+ * serve per dire una cosa vera senza diventare un compito in classe:
+ * due o tre righe sulla prima domanda, una o due sulla seconda.
+ *
+ * Il numero vive qui perche' lo usano in due: il modulo, che conta i
+ * caratteri mentre si scrive, e la rotta che salva, che e' la sola a
+ * decidere. Un minimo controllato solo nel browser non e' un minimo.
+ */
+export const MIN_MOTIVAZIONE = 150;
+export const MIN_ESPERIENZA = 100;
+
+/** I caratteri che contano davvero: gli spazi ai bordi non valgono. */
+export function lunghezzaUtile(testo: string): number {
+  return testo.trim().length;
+}
+
 /* ── Stato ────────────────────────────────────────────────────────── */
 
 export type MembershipStatus = 'active' | 'expiring' | 'expired' | 'cancelled';

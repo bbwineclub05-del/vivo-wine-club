@@ -8,12 +8,12 @@ import { ActionButton, EmptyState, PageHead } from '@/components/admin/ui';
 /**
  * Le richieste arrivate prima del nuovo sistema.
  *
- * Trentanove, di quando le iscrizioni si valutavano una per una.
- * Trentatré risultano approvate, ma approvare allora non creava
+ * Trentotto, di quando le iscrizioni si valutavano una per una.
+ * Trentadue risultano approvate, ma approvare allora non creava
  * niente: sono rimaste parole in una colonna.
  *
  * Non le converto in blocco. Alcune sono di mesi fa, e regalare
- * trentatré tessere senza guardarle è una decisione che spetta a chi
+ * trentadue tessere senza guardarle è una decisione che spetta a chi
  * conosce quelle persone. Qui si vedono una per una, con scritto se
  * hanno già una tessera, e si decide.
  */

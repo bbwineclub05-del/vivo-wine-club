@@ -2,32 +2,37 @@ import { NextResponse } from 'next/server';
 import { Resend } from 'resend';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { requireAdminOrStaff } from '@/lib/auth-guard';
-import { generateMemberId, newMembershipFor } from '@/lib/membership';
-import { membershipEmail } from '@/lib/emails/membership-emails';
-import { preparaAccessoSocio } from '@/lib/member-access';
+import { newMembershipFor } from '@/lib/membership';
+import { candidaturaSocioAccettata } from '@/lib/emails/candidatura-socio-emails';
+import { consegnaTessera, creaTesseraDaCandidatura } from '@/lib/soci-da-candidatura';
 
 const FROM = 'Vivo Wine Club <noreply@vivowineclub.com>';
 
 /**
- * Crea una tessera da una delle vecchie richieste in archivio.
+ * Accetta una candidatura.
  *
- * Sono trentanove, arrivate quando il club valutava le iscrizioni una
- * per una. Non si convertono in blocco: alcune sono di mesi fa, e
- * regalare trentatré tessere senza guardarle è una decisione che
- * spetta a chi conosce quelle persone.
+ * E' il pulsante dell'area riservata, l'unico posto da cui si entra
+ * nel club: dal modulo pubblico nasce una candidatura, non un socio.
  *
- * La tessera nasce con le stesse regole di chi si iscrive oggi, e
- * resta scritto da quale richiesta è arrivata.
+ * Serve due code. Le candidature arrivate dal sito, che si leggono e
+ * si decidono; e le trentotto storiche in archivio, di quando le
+ * iscrizioni si valutavano una per una.
  *
- * E la mail parte subito. Prima no: la tessera si creava qui e il
- * benvenuto si mandava da un'altra scheda, due passaggi dove chi
- * attiva ne vede uno. Il risultato era una tessera attiva e una
- * persona che non sapeva niente, e su trentatré richieste sarebbe
- * successo trentatré volte senza che nessuno se ne accorgesse.
+ * Quello che succede dopo lo decide il prezzo del momento.
  *
- * Il testo è quello dell'attivazione, non il benvenuto: queste
- * persone si erano candidate mesi fa, e raccontargli il club da capo
- * come se fossero appena arrivate suonerebbe falso.
+ *  - **Finche' l'iscrizione e' gratuita** la tessera nasce qui, e
+ *    parte subito la mail con il numero e il modo di entrare: non
+ *    c'e' niente da aspettare. Il benvenuto a chi si e' candidato
+ *    adesso, l'attivazione a chi arriva dall'archivio.
+ *  - **Dal 2027** qui non nasce niente. Parte una mail sola, quella
+ *    con la quota e il collegamento al pagamento, e la tessera la
+ *    crea il ritorno da Stripe. Una tessera che esiste prima del
+ *    pagamento e' un socio che non ha pagato, e nell'elenco non si
+ *    distingue da chi ha pagato davvero.
+ *
+ * Premere il pulsante una seconda volta su una candidatura in attesa
+ * rimanda la mail del pagamento: e' il modo di dire «non gli e'
+ * arrivata» senza dover scrivere a mano.
  */
 export async function POST(request: Request) {
   const auth = await requireAdminOrStaff(request);
@@ -44,7 +49,7 @@ export async function POST(request: Request) {
 
     const { data: app } = await db
       .from('applications')
-      .select('id, name, email, phone, city, date_of_birth, source')
+      .select('id, name, email, phone, city, date_of_birth, source, locale, archived')
       .eq('id', applicationId)
       .maybeSingle();
 
@@ -71,99 +76,76 @@ export async function POST(request: Request) {
       );
     }
 
+    // La candidatura e' decisa: resta scritto quando, e da chi. Senza
+    // questo una richiesta accettata resterebbe in coda come se
+    // nessuno l'avesse mai guardata.
+    await db
+      .from('applications')
+      .update({ status: 'approved', decided_at: new Date().toISOString(), decided_by: auth.email })
+      .eq('id', app.id);
+
     const plan = newMembershipFor();
+    const resend = new Resend(process.env.RESEND_API_KEY);
 
-    // Il numero di tessera è casuale su una colonna unica: una
-    // collisione è improbabile, ma non deve far fallire l'operazione.
-    let inserted = null;
-    for (let attempt = 0; attempt < 5 && !inserted; attempt++) {
-      const { data, error } = await db
-        .from('memberships')
-        .insert({
-          email,
-          full_name: (app.name ?? '').trim() || null,
-          phone: app.phone ?? null,
-          city: app.city ?? null,
-          date_of_birth: app.date_of_birth ?? null,
-          source: app.source ?? null,
-          member_id: generateMemberId(),
-          tier: plan.tier,
-          started_at: plan.started_at,
-          expires_at: plan.expires_at,
-          standard_price_cents: plan.standard_price_cents,
-          offer_price_cents: plan.offer_price_cents,
-          offer_expires_at: plan.offer_expires_at,
-          source_application_id: app.id,
-        })
-        .select()
-        .single();
+    /* ── C'e' la quota da pagare: si manda solo il conto ── */
+    if (plan.dueNowCents > 0) {
+      const quota = `${Math.floor(plan.dueNowCents / 100)} €`;
+      try {
+        const { subject, html } = candidaturaSocioAccettata(
+          { name: app.name, email, locale: app.locale },
+          plan.dueNowCents,
+        );
+        const { error: mailErr } = await resend.emails.send({
+          from: FROM,
+          replyTo: 'info@vivowineclub.com',
+          to: email,
+          subject,
+          html,
+        });
+        if (mailErr) throw new Error(mailErr.message);
 
-      if (!error) inserted = data;
-      else if (!(error.code === '23505' && String(error.message).includes('member_id'))) {
-        return NextResponse.json({ error: error.message }, { status: 500 });
+        return NextResponse.json({
+          membership: null,
+          inAttesaDiPagamento: true,
+          avviso: `Accettata: gli è arrivata la mail con la quota da pagare (${quota}). La tessera nasce quando paga.`,
+        });
+      } catch (e) {
+        console.error('[memberships/from-application] mail non mandata:', e);
+        return NextResponse.json({
+          membership: null,
+          inAttesaDiPagamento: true,
+          avviso: `Accettata, ma la mail con il pagamento non è partita: ${
+            e instanceof Error ? e.message : 'errore'
+          }. Riprova, oppure mandagli a mano vivowineclub.com/membership/attiva`,
+        });
       }
     }
 
-    if (!inserted) {
-      return NextResponse.json({ error: 'Riprova fra un istante.' }, { status: 503 });
-    }
-
-    await db.from('membership_payments').insert({
-      membership_id: inserted.id,
-      amount_cents: plan.dueNowCents,
-      period_start: plan.started_at,
-      period_end: plan.expires_at,
-      status: plan.dueNowCents === 0 ? 'waived' : 'pending',
-      paid_at: plan.dueNowCents === 0 ? new Date().toISOString() : null,
+    /* ── Periodo gratuito: la tessera nasce adesso ── */
+    const { membership, errore } = await creaTesseraDaCandidatura(db, app, {
+      amountCents: plan.dueNowCents,
+      status: 'waived',
+      periodStart: plan.started_at,
+      periodEnd: plan.expires_at,
+      standardCents: plan.standard_price_cents,
+      offerCents: plan.offer_price_cents,
+      offerExpires: plan.offer_expires_at,
+      tier: plan.tier,
     });
 
-    // L'accesso e poi la mail. Se qualcosa va storto la tessera resta
-    // (è già creata, e cancellarla per un invio fallito sarebbe
-    // peggio): si dice com'è andata, e dalla scheda Tessere la mail si
-    // può rimandare. `welcome_sent_at` resta vuoto, quindi si vede a
-    // colpo d'occhio chi è rimasto senza.
-    let avviso: string;
-    try {
-      const accesso = await preparaAccessoSocio(db, inserted.email, inserted.full_name);
-      const { subject, html } = membershipEmail(
-        'attivazione',
-        {
-          fullName: inserted.full_name,
-          memberId: inserted.member_id,
-          expiresAt: inserted.expires_at,
-          renewalCents: inserted.offer_price_cents ?? inserted.standard_price_cents,
-          standardCents: inserted.standard_price_cents,
-          passwordLink: accesso.link,
-          haPassword: accesso.haPassword,
-        },
-        inserted.locale,
-      );
-
-      const { error: mailErr } = await new Resend(process.env.RESEND_API_KEY).emails.send({
-        from: FROM,
-        replyTo: 'info@vivowineclub.com',
-        to: inserted.email,
-        subject,
-        html,
-      });
-      if (mailErr) throw new Error(mailErr.message);
-
-      await db
-        .from('memberships')
-        .update({ welcome_sent_at: new Date().toISOString() })
-        .eq('id', inserted.id);
-
-      avviso = accesso.haPassword
-        ? 'Tessera creata e mail mandata.'
-        : 'Tessera creata e mail mandata, con il link per impostare la password.';
-    } catch (e) {
-      console.error('[memberships/from-application] mail non mandata:', e);
-      avviso = `Tessera creata, ma la mail non è partita: ${
-        e instanceof Error ? e.message : 'errore'
-      }. Puoi rimandarla dalla scheda Tessere.`;
+    if (!membership) {
+      return NextResponse.json({ error: errore ?? 'Errore.' }, { status: 500 });
     }
 
-    return NextResponse.json({ membership: inserted, avviso });
+    const avviso = await consegnaTessera(
+      db,
+      resend,
+      membership,
+      app.archived ? 'attivazione' : 'benvenuto',
+      FROM,
+    );
+
+    return NextResponse.json({ membership, avviso });
   } catch (err) {
     console.error('[memberships/from-application]', err);
     return NextResponse.json({ error: 'Richiesta non valida.' }, { status: 400 });

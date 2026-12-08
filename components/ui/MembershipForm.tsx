@@ -5,38 +5,41 @@ import { useLocale, useTranslations } from 'next-intl';
 import { motion, useReducedMotion } from 'framer-motion';
 import Link from 'next/link';
 
-import { ETA_MASSIMA, etaAmmessa, maxDob, minDob } from '@/lib/membership';
+import {
+  ETA_MASSIMA,
+  MIN_ESPERIENZA,
+  MIN_MOTIVAZIONE,
+  etaAmmessa,
+  lunghezzaUtile,
+  maxDob,
+  minDob,
+} from '@/lib/membership';
 import { CampoTelefono } from '@/components/ui/CampoTelefono';
+import { SOCIALS, SocialIcon } from '@/components/ui/SocialIcons';
 
 /**
- * Iscriversi al club.
+ * Candidarsi al club.
  *
- * Non è più una candidatura da valutare: una tessera si compra. Sono
- * spariti i campi che servivano a decidere se accettare qualcuno —
- * motivazione, esperienza con il vino — perché non c'è più niente da
- * decidere, e tenerli avrebbe solo allungato un modulo che adesso
- * serve a incassare.
+ * Qui non si compra niente. Da questo modulo nasce una candidatura: la
+ * leggiamo, e se la risposta è sì la tessera arriva da noi. È il
+ * passaggio che prima non c'era, quando bastava pagare per essere
+ * dentro, e serve a una cosa sola: sapere chi entra.
  *
- * Fino al 31 dicembre si diventa soci subito. Dal 2027 si passa dal
- * pagamento, e la tessera vale dal momento in cui Stripe conferma.
+ * Due domande, con un minimo di caratteri che si vede scendere mentre
+ * si scrive. Il minimo non è un ostacolo messo per far fatica: è la
+ * differenza fra una risposta che si può leggere e «mi piace il vino».
+ * Il numero sta in lib/membership.ts, dove lo legge anche la rotta che
+ * salva, perché un minimo controllato solo qui non è un minimo.
  */
 
 const FIELD =
   'w-full rounded-2xl border border-rule-paper bg-paper px-4 py-3.5 text-body text-on-paper ' +
   'placeholder:text-on-paper-muted/60 transition-colors focus:border-accent/50 focus:outline-none [font-size:16px]';
 
-/**
- * La data nella lingua della pagina.
- *
- * I nomi dei mesi erano scritti in italiano dentro il codice, quindi
- * un inglese leggeva "31 dicembre 2026" in mezzo a una frase inglese.
- * Qui gira nel browser, dove i dati di localizzazione ci sono sempre.
- */
-function fmtDate(iso: string, locale: string) {
-  const d = new Date(`${iso.slice(0, 10)}T00:00:00`);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' });
-}
+/** Il profilo: lo stesso del piede del sito, scritto una volta sola. */
+const INSTAGRAM = SOCIALS.find((s) => s.label === 'Instagram')!.href;
+
+const AREA = `${FIELD} min-h-[132px] resize-y leading-relaxed`;
 
 function Label({ htmlFor, children }: { htmlFor: string; children: React.ReactNode }) {
   return (
@@ -46,10 +49,9 @@ function Label({ htmlFor, children }: { htmlFor: string; children: React.ReactNo
   );
 }
 
+/** Quello che resta da dire a chi ha appena finito di scrivere. */
 interface Done {
   name: string;
-  memberId: string;
-  expires: string;
 }
 
 export function MembershipForm() {
@@ -65,6 +67,8 @@ export function MembershipForm() {
     city: '',
     dateOfBirth: '',
     source: '',
+    motivation: '',
+    experience: '',
   });
   const [confirmEmail, setConfirmEmail] = useState('');
   const [privacy, setPrivacy] = useState(false);
@@ -91,12 +95,27 @@ export function MembershipForm() {
   const telefonoOk = form.phone.replace(/\D/g, '').length >= 6;
   const telefonoStorto = form.phone.trim().length > 0 && !telefonoOk;
 
+  /* Le due risposte. Si contano i caratteri utili, quelli che
+     restano togliendo gli spazi ai bordi: altrimenti centocinquanta
+     spazi passerebbero il controllo. */
+  const mancaMotivazione = Math.max(0, MIN_MOTIVAZIONE - lunghezzaUtile(form.motivation));
+  const mancaEsperienza = Math.max(0, MIN_ESPERIENZA - lunghezzaUtile(form.experience));
+
   const canSubmit =
-    emailsMatch && dobOk && telefonoOk && form.source !== '' && privacy && age && !loading;
+    emailsMatch &&
+    dobOk &&
+    telefonoOk &&
+    form.source !== '' &&
+    mancaMotivazione === 0 &&
+    mancaEsperienza === 0 &&
+    privacy &&
+    age &&
+    !loading;
 
   function set(field: keyof typeof form) {
-    return (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
-      setForm((p) => ({ ...p, [field]: e.target.value }));
+    return (
+      e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>,
+    ) => setForm((p) => ({ ...p, [field]: e.target.value }));
   }
 
   async function submit(e: React.FormEvent) {
@@ -106,57 +125,46 @@ export function MembershipForm() {
     setError('');
 
     try {
-      const res = await fetch('/api/memberships', {
+      const res = await fetch('/api/apply', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          full_name: form.fullName,
+          name: form.fullName,
           email: form.email,
           phone: form.phone,
           city: form.city,
           date_of_birth: form.dateOfBirth || null,
           source: form.source,
+          motivation: form.motivation,
+          experience: form.experience,
           // La lingua in cui stava leggendo il sito: è con quella che
-          // gli scriveremo. Più affidabile della nazionalità, che non
+          // gli risponderemo. Più affidabile della nazionalità, che non
           // dice in che lingua una persona preferisce ricevere le mail.
           locale,
           consent_privacy: privacy,
+          consent_age: age,
           consent_marketing: marketing,
         }),
       });
       const data = await res.json().catch(() => ({}));
 
-      if (res.status === 409) {
+      if (data.alreadyMember) {
         setError(t('alreadyMember'));
+        return;
+      }
+      if (data.code === 'already_applied') {
+        setError(t('alreadyApplied'));
         return;
       }
       if (data.code === 'age_not_eligible') {
         setError(t('ageLimitError', { max: ETA_MASSIMA }));
         return;
       }
-      if (!res.ok) throw new Error(data.error ?? t('errGeneric'));
+      if (!res.ok) throw new Error(data.error ?? t('errApply'));
 
-      // Nel periodo gratuito si è soci subito. Altrimenti si passa dal
-      // pagamento, e la tessera diventa valida quando Stripe conferma.
-      if (data.dueNowCents > 0) {
-        const pay = await fetch('/api/memberships/checkout', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ membershipId: data.membership.id }),
-        });
-        const payData = await pay.json().catch(() => ({}));
-        if (!pay.ok || !payData.url) throw new Error(payData.error ?? t('errGeneric'));
-        window.location.href = payData.url;
-        return;
-      }
-
-      setDone({
-        name: form.fullName.split(' ')[0],
-        memberId: data.memberId,
-        expires: data.membership.expires_at,
-      });
+      setDone({ name: form.fullName.trim().split(' ')[0] });
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('errGeneric'));
+      setError(err instanceof Error ? err.message : t('errApply'));
     } finally {
       setLoading(false);
     }
@@ -170,18 +178,35 @@ export function MembershipForm() {
         transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
       >
         <p className="ds-display text-[28px] leading-tight tracking-[-0.02em]">
-          {t('welcomeHeading', { name: done.name })}
+          {t('sentHeading', { name: done.name })}
         </p>
-        <p className="mt-4 text-lead text-on-paper-muted">
-          {t('welcomeBody', { memberId: done.memberId, expires: fmtDate(done.expires, locale) })}
-        </p>
-        <p className="mt-3 text-body text-on-paper-muted">{t('welcomeNext')}</p>
-        <Link
-          href="/"
-          className="mt-8 inline-flex min-h-[52px] items-center rounded-full border border-rule-paper px-6 text-fine font-medium transition-colors hover:border-accent/40"
-        >
-          {t('backToHome')}
-        </Link>
+        <p className="mt-4 text-lead text-on-paper-muted">{t('sentBody')}</p>
+        <p className="mt-3 text-body text-on-paper-muted">{t('sentNext')}</p>
+
+        {/* Instagram prima di tutto il resto.
+            Questa schermata e' l'unico momento in cui una persona ha
+            appena deciso di entrare e non ha niente da fare: aspetta
+            una risposta che arriva fra giorni. Mandarla sul profilo
+            adesso vale piu' di qualsiasi collegamento messo altrove,
+            e «torna alla home» non e' un'azione, e' un'uscita. */}
+        <p className="mt-6 text-body text-on-paper-muted">{t('sentInstagram')}</p>
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          <a
+            href={INSTAGRAM}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="ds-press inline-flex min-h-[52px] items-center gap-2 rounded-full bg-accent px-6 text-fine font-medium text-paper transition-colors hover:bg-accent-lift"
+          >
+            <SocialIcon label="Instagram" size={17} />
+            {t('followInstagram')}
+          </a>
+          <Link
+            href="/"
+            className="inline-flex min-h-[52px] items-center rounded-full border border-rule-paper px-6 text-fine font-medium transition-colors hover:border-accent/40"
+          >
+            {t('backToHome')}
+          </Link>
+        </div>
       </motion.div>
     );
   }
@@ -309,6 +334,42 @@ export function MembershipForm() {
         </div>
       </div>
 
+      {/* Le due domande. Stanno dopo i dati e prima dei consensi: si
+          scrive quando si è già deciso di candidarsi, non prima. */}
+      <div>
+        <Label htmlFor="m-motivation">{t('labelMotivation')}</Label>
+        <textarea
+          id="m-motivation"
+          required
+          rows={5}
+          placeholder={t('placeholderMotivation')}
+          value={form.motivation}
+          onChange={set('motivation')}
+          aria-describedby="m-motivation-conta"
+          className={AREA}
+        />
+        <p id="m-motivation-conta" className="mt-2 text-fine text-on-paper-muted">
+          {mancaMotivazione > 0 ? t('charsLeft', { n: mancaMotivazione }) : '\u00a0'}
+        </p>
+      </div>
+
+      <div>
+        <Label htmlFor="m-experience">{t('labelExperience')}</Label>
+        <textarea
+          id="m-experience"
+          required
+          rows={4}
+          placeholder={t('placeholderExperience')}
+          value={form.experience}
+          onChange={set('experience')}
+          aria-describedby="m-experience-conta"
+          className={AREA}
+        />
+        <p id="m-experience-conta" className="mt-2 text-fine text-on-paper-muted">
+          {mancaEsperienza > 0 ? t('charsLeft', { n: mancaEsperienza }) : '\u00a0'}
+        </p>
+      </div>
+
       <div className="flex flex-col gap-3">
         <label className="flex cursor-pointer items-start gap-3">
           <input
@@ -354,8 +415,10 @@ export function MembershipForm() {
         disabled={!canSubmit}
         className="ds-press inline-flex min-h-[56px] items-center justify-center self-start rounded-full bg-accent px-8 text-fine font-medium text-paper hover:bg-accent-lift disabled:opacity-50"
       >
-        {loading ? t('joining') : t('join')}
+        {loading ? t('joining') : t('applyCta')}
       </button>
+
+      <p className="text-fine text-on-paper-muted">{t('applyNote')}</p>
     </form>
   );
 }

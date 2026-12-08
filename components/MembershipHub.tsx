@@ -6,6 +6,7 @@ import { RecordTable } from '@/components/admin/RecordTable';
 import { candidature } from '@/lib/crm-resources';
 import MembershipManager from '@/components/MembershipManager';
 import MembershipArchive from '@/components/MembershipArchive';
+import MembershipRequests from '@/components/MembershipRequests';
 import BottleInterestList from '@/components/BottleInterestList';
 import WineSelectionManager from '@/components/WineSelectionManager';
 
@@ -22,10 +23,11 @@ import WineSelectionManager from '@/components/WineSelectionManager';
 
 const KINDS = ['ambassador', 'company', 'creator', 'staff'] as const;
 type Kind = (typeof KINDS)[number];
-type Tab = 'tessere' | Kind | 'archivio' | 'selection' | 'bottiglia';
+type Tab = 'tessere' | 'richieste' | Kind | 'archivio' | 'selection' | 'bottiglia';
 
 const LABEL: Record<Tab, string> = {
   tessere: 'Tessere',
+  richieste: 'Richieste',
   archivio: 'Archivio',
   selection: 'Selection',
   bottiglia: 'Bottiglia',
@@ -54,9 +56,10 @@ export default function MembershipHub({ onChanged }: { onChanged?: () => void })
         } = await supabase.auth.getSession();
         const headers = { Authorization: `Bearer ${session?.access_token ?? ''}` };
 
-        const [appsRes, memRes] = await Promise.all([
+        const [appsRes, memRes, sociRes] = await Promise.all([
           fetch('/api/collaboration-applications', { headers }),
           fetch('/api/memberships', { headers }),
+          fetch('/api/applications', { headers }),
         ]);
         if (annullato) return;
 
@@ -67,6 +70,15 @@ export default function MembershipHub({ onChanged }: { onChanged?: () => void })
           for (const a of json.applications ?? []) {
             if (a.stage === 'new') c[a.kind] = (c[a.kind] ?? 0) + 1;
           }
+        }
+
+        // Le candidature a socio che nessuno ha ancora letto: è il
+        // numero per cui vale la pena aprire questa sezione oggi.
+        if (sociRes.ok) {
+          const json = await sociRes.json();
+          c.richieste = (json.applications ?? []).filter(
+            (a: { status: string }) => a.status === 'pending',
+          ).length;
         }
 
         if (memRes.ok) {
@@ -101,7 +113,7 @@ export default function MembershipHub({ onChanged }: { onChanged?: () => void })
   return (
     <div>
       <div className="-mx-1 mb-6 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {(['tessere', ...KINDS, 'selection', 'archivio', 'bottiglia'] as Tab[]).map((t) => {
+        {(['tessere', 'richieste', ...KINDS, 'selection', 'archivio', 'bottiglia'] as Tab[]).map((t) => {
           const on = tab === t;
           const n = counts[t] ?? 0;
           return (
@@ -130,6 +142,8 @@ export default function MembershipHub({ onChanged }: { onChanged?: () => void })
 
       {tab === 'tessere' ? (
         <MembershipManager />
+      ) : tab === 'richieste' ? (
+        <MembershipRequests onChanged={onChanged} />
       ) : tab === 'archivio' ? (
         <MembershipArchive />
       ) : tab === 'selection' ? (
